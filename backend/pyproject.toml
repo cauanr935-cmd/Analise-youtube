@@ -1,0 +1,35 @@
+[project]
+name = "analise-youtube"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi", "uvicorn[standard]", "sqlalchemy>=2", "psycopg[binary]", "alembic", "pgvector",
+  "pydantic-settings", "python-multipart", "httpx", "typer", "pyyaml",
+  "numpy", "scipy", "scikit-learn", "lightgbm", "pillow", "opencv-contrib-python",
+]
+
+[project.optional-dependencies]
+vision = ["torch", "torchvision", "transformers", "sentencepiece", "protobuf", "mediapipe", "paddlepaddle", "paddleocr"]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff.lint.per-file-ignores]
+"app/synthetic/generator.py" = ["E501"]

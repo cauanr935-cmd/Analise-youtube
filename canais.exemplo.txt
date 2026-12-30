@@ -1,0 +1,3 @@
+# Um canal por linha: ID (UC...) ou @handle, depois o nicho. Copie para canais.txt e preencha.
+# @handle_do_canal,startups e build in public
+# @outro_canal,vida universitária e vlogs

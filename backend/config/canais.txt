@@ -1,0 +1,6 @@
+# Lista inicial de canais: @handle ou ID,nicho
+# Nichos: build-in-public, lifestyle-universitario (idioma: pt-BR)
+# Uso: cd backend && .venv/bin/python -m app.cli add-channels config/canais.txt
+@daniellimae,build-in-public
+@kipperdev,build-in-public
+@matheusgobbi10,build-in-public

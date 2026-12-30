@@ -1,0 +1,8 @@
+# Rótulos comparados com a imagem pelo SigLIP 2. Edite à vontade; troque a versão do extrator ao mudar.
+# prompt: em inglês (o modelo responde melhor). threshold: probabilidade mínima para marcar.
+labels:
+  before_after: {name: "antes e depois", prompt: "a before and after comparison split into two halves", threshold: 0.15}
+  arrow: {name: "seta ou círculo", prompt: "an image with a big arrow or circle highlighting something", threshold: 0.15}
+  product: {name: "produto em destaque", prompt: "a product shown prominently in the foreground", threshold: 0.15}
+  screenshot: {name: "print de tela", prompt: "a screenshot of a computer or phone screen", threshold: 0.15}
+  illustration: {name: "ilustração", prompt: "a drawing, cartoon or digital illustration", threshold: 0.15}

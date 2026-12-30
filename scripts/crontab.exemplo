@@ -1,0 +1,5 @@
+# Instale com: crontab -e  (ajuste o caminho). Horário local da máquina.
+# Coleta diária, renovação e exclusão de vencidos
+30 6 * * *  cd /home/inteli/Documentos/analiseYoutube && docker compose run --rm backend python -m app.cli daily >> data/cron.log 2>&1
+# Retreino mensal: só substitui o modelo se passar nos mínimos e for melhor
+0 8 1 * *   cd /home/inteli/Documentos/analiseYoutube && docker compose run --rm backend python -m app.cli train >> data/cron.log 2>&1
