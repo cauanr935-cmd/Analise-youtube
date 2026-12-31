@@ -141,6 +141,12 @@ def patterns(niche: str = "", size_band: str = ""):
     return {"demo": schema != REAL, "niches": niches, "patterns": found}
 
 
+@router.get("/horizons")
+def views_over_time(channel_id: str = "", typical_views: float | None = Query(None, gt=0)):
+    return {"horizons": horizon.horizons(analysis_schema(), channel_id or None, typical_views),
+            "notice": service.NOTICE}
+
+
 @router.get("/factors")
 def factors():
     schema = analysis_schema()
