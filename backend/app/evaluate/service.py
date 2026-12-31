@@ -7,10 +7,13 @@ from sqlalchemy import select
 from app.dataset import context_features
 from app.db import session_scope
 from app.evaluate import phrases
+from app.evaluate.diagnose import diagnose
 from app.features import extractor
 from app.features.schema import CONTEXT_KEYS
 from app.gate import require_derived
+from app.metrics.horizon import horizons
 from app.metrics.multiplier import MIN_NEIGHBORS, NEIGHBORS, load_channel_rows
+from app.model.pairwise import load_comparator
 from app.model.predictor import load_predictor
 from app.model.scoring import view_steps
 from app.models import Channel, DerivedMetric, ThumbFeatures, Video, utcnow
@@ -46,6 +49,37 @@ def channel_context(schema: str, channel_id: str) -> tuple[float, dict]:
     }
 
 
+def diagnose_thumbnails(thumbs: list[tuple], titles: list[str]) -> list[dict]:
+    """Retira o layout dos atributos e devolve os pontos a rever de cada thumbnail."""
+    out = []
+    for index, (thumb, _, text) in enumerate(thumbs):
+        layout = thumb.pop("layout", None)
+        if layout is None:
+            continue
+        repeated = [n + 1 for n, title in enumerate(titles) if extractor.text_title_overlap(text, title) >= 0.6]
+        out.append({"thumbnail": index, "items": diagnose(thumb, layout, repeated)})
+    return out
+
+
+def rank_options(comparator, thumbs, titles, hashtags, duration_s, embed=None) -> dict | None:
+    """Ordena as combinações. Com uma só não há o que comparar."""
+    if comparator is None or len(thumbs) * len(titles) < 2:
+        return None
+    if embed is None:
+        from app.features.siglip import embed_text as embed
+    title_vectors = [embed(title) for title in titles]
+    rows, keys = [], []
+    for (t, (thumb, vector, text)), (s, title) in itertools.product(enumerate(thumbs), enumerate(titles)):
+        rows.append(
+            thumb | extractor.title_features(title, hashtags)
+            | {"text_title_overlap": extractor.text_title_overlap(text, title),
+               "duration_log": math.log(duration_s), "thumb": vector, "title": title_vectors[s]}
+        )
+        keys.append({"thumbnail": t, "title": s})
+    scored = sorted(zip(comparator.scores(rows), range(len(keys)), strict=True), key=lambda x: -x[0])
+    return {"accuracy": comparator.accuracy, "order": [keys[i] for _, i in scored]}
+
+
 def similar_videos(schema: str, embedding: list[float] | None, limit: int = 6) -> list[dict]:
     if embedding is None:
         return []
@@ -72,13 +106,23 @@ def evaluate(
     duration_s: int = 600,
     publish_at: datetime | None = None,
     extract=None,
+    embed=None,
 ) -> dict:
     require_derived(schema)
     if not 1 <= len(thumbnails) <= 3 or not 1 <= len(titles) <= 3:
         raise EvaluationError("Envie de 1 a 3 thumbnails e de 1 a 3 títulos.")
+    over_time = horizons(schema, channel_id, typical_views)  # não depende do modelo aprovado
     predictor = load_predictor(schema)
-    if predictor is None:
-        raise EvaluationError("Dados insuficientes: ainda não há modelo aprovado.")
+    comparator = load_comparator(schema)
+    if predictor is None:  # sem ele não há faixa de views: diagnóstico da imagem e, se houver, ranking
+        style = comparator is not None and len(thumbnails) * len(titles) > 1  # só o ranking usa o SigLIP
+        read = extract or (lambda data: extractor.extract_thumbnail(data, style=style))
+        thumbs = [read(data) for data in thumbnails]
+        return {
+            "ranking": rank_options(comparator, thumbs, titles, hashtags, duration_s, embed),
+            "notice": NOTICE, "demo": schema == "synthetic", "channel_normal": None, "combinations": [],
+            "horizons": over_time, "diagnostics": diagnose_thumbnails(thumbs, titles), "similar": [],
+        }
     if channel_id:
         normal, info = channel_context(schema, channel_id)
     elif typical_views and typical_views > 0:
@@ -90,6 +134,8 @@ def evaluate(
     context = context_features(published_at=publish_at or utcnow(), **info)
 
     thumbs = [(extract or extractor.extract_thumbnail)(data) for data in thumbnails]
+    diagnostics = diagnose_thumbnails(thumbs, titles)
+    ranking = rank_options(comparator, thumbs, titles, hashtags, duration_s, embed)
     rows, keys = [], []
     for (t, (thumb, _, text)), (s, title) in itertools.product(enumerate(thumbs), enumerate(titles)):
         row = context | thumb | extractor.title_features(title, hashtags)
@@ -112,7 +158,7 @@ def evaluate(
                  "text": f"{name.capitalize()} ({shown}) {verb} a estimativa em {abs(percent):.0%}."}
             )
         suggestions = []
-        for text, _, applies, change in phrases.SUGGESTIONS:
+        for text, applies, change in phrases.SUGGESTIONS:
             if applies(row):
                 delta = math.expm1(float(predictor.quantiles([row | change])[0][1]) - q50)
                 if delta >= 0.01:
@@ -137,6 +183,9 @@ def evaluate(
         "notice": NOTICE,
         "demo": schema == "synthetic",
         "channel_normal": normal,
+        "horizons": over_time,
+        "ranking": ranking,
         "combinations": combos,
+        "diagnostics": diagnostics,
         "similar": similar_videos(schema, thumbs[combos[0]["thumbnail"]][1]),
     }

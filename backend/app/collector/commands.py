@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from hashlib import sha256
 
 import httpx
 from sqlalchemy import delete, select
@@ -82,11 +83,24 @@ def record_stats(db, video_id: str, stats: dict, published_at: datetime, now: da
     db.add(row)
 
 
+def needs_thumbnail(video: Video, url: str, published_at: datetime, now: datetime) -> bool:
+    """Vídeo novo (até 28 dias) é conferido a cada visita; os demais, uma vez por semana.
+
+    Baixar todas as thumbnails todo dia custaria cerca de 1 GB por dia.
+    """
+    if not video.thumb_hash or video.thumbnail_url != url:
+        return True
+    if (now - published_at).days <= 28:
+        return True
+    return int(sha256(video.id.encode()).hexdigest(), 16) % 7 == now.toordinal() % 7
+
+
 def upsert_video(db, item: dict, fetch: Fetcher, now: datetime) -> None:
     fields = parse.video_fields(item)
     video = db.get(Video, item["id"]) or Video(id=item["id"], changed=False)
     title_hash = parse.sha256(fields["title"].encode())
-    image = fetch(fields["thumbnail_url"]) if fields["thumbnail_url"] else None
+    url = fields["thumbnail_url"]
+    image = fetch(url) if url and needs_thumbnail(video, url, fields["published_at"], now) else None
     thumb_hash = parse.sha256(image) if image else None
     if video.title_hash and video.title_hash != title_hash:
         video.changed = True

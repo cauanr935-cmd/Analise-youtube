@@ -89,3 +89,14 @@ def test_purge_without_api_key(clean_real):
         db.add(Channel(id="old", title="x", fetched_at=utcnow() - timedelta(days=31)))
     commands.purge_expired()
     assert count(Channel) == 0
+
+
+def test_old_thumbnails_are_checked_once_a_week():
+    now = utcnow()
+    video = Video(id="abc", thumb_hash="h", thumbnail_url="u")
+    old, new = now - timedelta(days=90), now - timedelta(days=3)
+    week = [now + timedelta(days=d) for d in range(7)]
+    assert sum(commands.needs_thumbnail(video, "u", old, day) for day in week) == 1
+    assert all(commands.needs_thumbnail(video, "u", new, day) for day in week[:3])
+    assert commands.needs_thumbnail(video, "outra", old, now)
+    assert commands.needs_thumbnail(Video(id="abc"), "u", old, now)

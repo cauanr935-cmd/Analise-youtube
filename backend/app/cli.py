@@ -84,10 +84,10 @@ def track_evaluations():
 
 
 @app.command()
-def extract(limit: int = 1000):
+def extract(limit: int = 1000, shard: int = 0, shards: int = 1):
     from app.features.pipeline import extract_pending
 
-    job("extract", lambda: f"{extract_pending(analysis_schema(), limit)} thumbnails")
+    job("extract", lambda: f"{extract_pending(analysis_schema(), limit, shard=shard, shards=shards)} thumbnails")
 
 
 @app.command("compute-metrics")

@@ -41,11 +41,11 @@ export default function Avaliador() {
   const ready = status.data?.model_ready;
   return (
     <>
-      <h1>Avaliador</h1>
-      <p className="muted">Envie até 3 thumbnails e 3 títulos. Você recebe uma faixa de views para cada combinação.</p>
+      <h1>Teste sua <mark>thumbnail</mark> e seu <em>título</em> antes de publicar.</h1>
+      <p className="lead">Envie até 3 de cada. Você recebe os pontos a melhorar na imagem e a ordem das opções; a faixa de views aparece quando houver modelo aprovado para ela.</p>
       <State error={status.error} loading={!status.data && !status.error} />
-      {status.data && <Notice demo={status.data.demo} />}
-      {status.data && !ready && <p className="error">Dados insuficientes: ainda não há modelo aprovado.</p>}
+      {ready && <Notice demo={status.data.demo} />}
+      {status.data && !ready && <p className="error">Ainda não há faixa de views aprovada. Os pontos da thumbnail funcionam normalmente{status.data.ranking_ready && ", e com 2 ou mais opções você recebe também a ordem de qual apostar"}.</p>}
 
       <form onSubmit={submit} className="card">
         <label>Thumbnails (JPEG, PNG ou WebP, mínimo 640×360)
@@ -68,19 +68,22 @@ export default function Avaliador() {
             </select>
           </label>
           {!channel && <>
-            <label>Views típicas por vídeo<input name="typical_views" type="number" min={1} required /></label>
+            <label>Views típicas no 1º mês<input name="typical_views" type="number" min={1} required /></label>
             <label>Inscritos (opcional)<input name="subscribers" type="number" min={0} /></label>
           </>}
           <label>Duração (minutos)<input name="minutes" type="number" min={3.1} step="0.1" defaultValue={10} /></label>
           <label>Hashtags<input name="hashtags" placeholder="#startup #vlog" /></label>
-          <button className="primary" disabled={busy || !ready}>{busy ? "Analisando…" : "Avaliar"}</button>
+          <button className="primary" disabled={busy || !status.data}>{busy ? "Analisando…" : "Avaliar"}</button>
         </div>
       </form>
       <State error={error} />
 
       {result && <>
-        <h2>Resultado, da melhor opção para a pior</h2>
-        <Notice demo={result.demo} />
+        {result.ranking && <Ranking data={result.ranking} previews={previews} titles={titles.filter((t) => t.trim())} />}
+        {result.horizons && <Horizons data={result.horizons} />}
+        {result.combinations.length > 0 && <><h2>Resultado, da melhor opção para a pior</h2>
+          <Notice demo={result.demo} /></>}
+        {result.diagnostics?.map((d: any) => <Diagnosis key={d.thumbnail} data={d} url={previews[d.thumbnail]} />)}
         {result.combinations.map((c: any, rank: number) => (
           <section className="card" key={`${c.thumbnail}-${c.title}`}>
             <h2>{rank + 1}º · Thumbnail {c.thumbnail + 1} + Título {c.title + 1}</h2>
@@ -89,11 +92,10 @@ export default function Avaliador() {
             <h3>Chance de cair em cada degrau</h3>
             {c.steps.map((s: any) => <div className="step" key={s.label}><span>{s.label}</span>
               <div className="bar"><span style={{ width: percent(s.chance) }} /></div><span>{percent(s.chance)}</span></div>)}
-            <h3>O que mais pesou</h3>
-            <ul>{c.reasons.map((r: any) => <li key={r.feature}>{r.text}</li>)}</ul>
-            <h3>O que testar</h3>
-            {c.suggestions.length ? <ul>{c.suggestions.map((s: any) => <li key={s.text}>{s.text}</li>)}</ul>
-              : <p className="muted">Nenhuma mudança simples melhorou a estimativa.</p>}
+            <details><summary>O que mais pesou na estimativa</summary>
+              <ul>{c.reasons.map((r: any) => <li key={r.feature}>{r.text}</li>)}</ul></details>
+            {c.suggestions.length > 0 && <><h3>O que testar no título</h3>
+              <ul>{c.suggestions.map((s: any) => <li key={s.text}>{s.text}</li>)}</ul></>}
           </section>
         ))}
         {result.similar.length > 0 && <section className="card"><h2>Vídeos parecidos</h2><div className="grid">
@@ -112,6 +114,61 @@ export default function Avaliador() {
         </tbody></table></div>
       </section>
     </>
+  );
+}
+
+const WHEN: Record<number, string> = { 30: "1 mês", 90: "3 meses", 365: "1 ano" };
+
+function Horizons({ data }: { data: any }) {
+  return (
+    <section className="card">
+      <h2>Views acumuladas ao longo do tempo</h2>
+      <p className="muted">Quanto um vídeo do canal costuma ter. Vale para qualquer thumbnail ou título: eles não mudam estes números.</p>
+      <div className="scroll"><table><thead><tr><th>Prazo</th><th>Mais provável</th><th>Faixa</th></tr></thead>
+        <tbody>{data.points.map((p: any) => <tr key={p.days}>
+          <td>{WHEN[p.days]}</td>
+          <td><b>{p.days === 365 && "pelo menos "}{number(p.mid)}</b></td>
+          <td>{number(p.low)} a {number(p.high)}</td></tr>)}</tbody></table></div>
+      <p className="muted">Estimativa própria, não é dado do YouTube. A faixa costuma conter o resultado em cerca de 7 de cada 10 vídeos
+        e o número do meio erra, tipicamente, por 1,6 a 1,9 vez. O crescimento depois de 3 meses ainda não dá para medir com os dados atuais.
+        {!data.own_channel_spread && " Faixa calculada com todos os canais, por falta de vídeos suficientes neste."}</p>
+    </section>
+  );
+}
+
+function Ranking({ data, previews, titles }: { data: any; previews: string[]; titles: string[] }) {
+  return (
+    <section className="card">
+      <h2>Qual opção apostar, da melhor para a pior</h2>
+      <ol>{data.order.map((o: any) => <li key={`${o.thumbnail}-${o.title}`} style={{ marginBottom: 8 }}>
+        {previews[o.thumbnail] && <img src={previews[o.thumbnail]} alt="" className="thumb" style={{ maxWidth: 160 }} />}
+        <div>Thumbnail {o.thumbnail + 1} + Título {o.title + 1}: {titles[o.title]}</div></li>)}</ol>
+      <p className="muted">É uma aposta, não uma certeza. Ao comparar dois vídeos já publicados do mesmo canal, o modelo
+        acerta qual rendeu mais em {percent(data.accuracy)} dos casos (chute: 50%). Entre variações de um mesmo vídeo
+        o acerto ainda não foi medido e pode ser menor.</p>
+    </section>
+  );
+}
+
+function Diagnosis({ data, url }: { data: any; url?: string }) {
+  const pending = data.items.filter((i: any) => i.status !== "ok");
+  const good = data.items.filter((i: any) => i.status === "ok");
+  return (
+    <section className="card">
+      <h2>Thumbnail {data.thumbnail + 1}: {pending.length} ponto(s) para rever</h2>
+      {url && <img src={url} alt="" className="thumb" style={{ maxWidth: 360 }} />}
+      <p className="muted">Regras de design aplicadas à sua imagem. São boas práticas, não garantia de mais views.</p>
+      <ul className="checks">{pending.map((i: any) => (
+        <li key={i.name}>
+          <span className={`tag ${i.status}`}>{i.status === "melhorar" ? "Melhorar" : "Vale testar"}</span>
+          <b> {i.area} · {i.name}</b>
+          <div>{i.found}</div>
+          <div className="muted">Como: {i.how}</div>
+        </li>
+      ))}</ul>
+      <details><summary>{good.length} ponto(s) que já estão bons</summary>
+        <ul>{good.map((i: any) => <li key={i.name}>{i.name}: {i.found}</li>)}</ul></details>
+    </section>
   );
 }
 

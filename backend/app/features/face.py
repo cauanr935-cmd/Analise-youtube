@@ -44,7 +44,7 @@ def overlap(a: tuple, b: tuple) -> float:
     return w * h / smaller if smaller else 0.0
 
 
-def face_features(rgb: np.ndarray) -> dict:
+def face_features(rgb: np.ndarray) -> tuple[dict, list[list[float]]]:
     mp, landmarker = _landmarker()
     height, width = rgb.shape[:2]
     faces: list[dict] = []
@@ -69,7 +69,7 @@ def face_features(rgb: np.ndarray) -> dict:
                 }
             )
     main = max(faces, key=lambda f: f["area"], default=None)
-    return {
+    features = {
         "face_count": len(faces),
         "face_area": main["area"] if main else 0.0,
         "face_x": main["x"] if main else 0.5,
@@ -77,3 +77,4 @@ def face_features(rgb: np.ndarray) -> dict:
         "mouth_open": main["mouth_open"] if main else 0.0,
         "smile": main["smile"] if main else 0.0,
     }
+    return features, [list(f["box"]) for f in faces]

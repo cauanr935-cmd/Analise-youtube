@@ -19,6 +19,7 @@ from app.features import golden
 from app.features.extractor import VisionUnavailable
 from app.features.schema import style_labels
 from app.gate import REAL, analysis_schema, derived_enabled
+from app.metrics import horizon
 from app.model.train import model_dir
 from app.models import (
     Channel,
@@ -47,6 +48,7 @@ def status():
         "derived_enabled": derived_enabled(),
         "demo": schema != REAL,
         "model_ready": (model_dir(schema) / "current" / "meta.json").exists(),
+        "ranking_ready": (model_dir(schema) / "pairwise" / "model.joblib").exists(),
         "last_report": json.loads(reports[-1].read_text()) if reports else None,
         "styles": {k: v["name"] for k, v in style_labels().items()},
         "notice": service.NOTICE,
@@ -83,6 +85,8 @@ def create_evaluation(
         raise HTTPException(422, str(error)) from error
     except VisionUnavailable as error:
         raise HTTPException(503, str(error)) from error
+    if not result["combinations"]:  # nada previsto, nada a comparar depois
+        return {"id": None, **result}
     with session_scope(REAL) as db:
         row = Evaluation(
             request={"titles": titles, "hashtags": tags, "channel_id": channel_id}, result=result, actual={}
@@ -135,6 +139,12 @@ def patterns(niche: str = "", size_band: str = ""):
             p["examples"] = [videos[i] for i in p["examples"] if i in videos]
         niches = sorted(filter(None, db.scalars(select(Channel.niche).distinct())))
     return {"demo": schema != REAL, "niches": niches, "patterns": found}
+
+
+@router.get("/factors")
+def factors():
+    schema = analysis_schema()
+    return {"demo": schema != REAL, "factors": horizon.factors(schema)}
 
 
 class PatternName(BaseModel):

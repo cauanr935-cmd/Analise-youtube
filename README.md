@@ -26,7 +26,11 @@ docker compose exec backend python -m app.cli sync-videos
 docker compose exec backend python -m app.cli discover-channels "build in public" "startups e build in public"
 ```
 
-Agendamento: [scripts/crontab.exemplo](scripts/crontab.exemplo). Falhas vão para a tela Coleta e, se
+Agendamento: um timer do systemd do usuário (`analise-youtube.timer`) roda
+[scripts/diario.sh](scripts/diario.sh) às 20h, ou ao ligar o computador se perdeu o horário. Registro em
+`data/diario.log`. Ver: `systemctl --user list-timers`. Desligar:
+`systemctl --user disable --now analise-youtube.timer`. Sem systemd, use
+[scripts/crontab.exemplo](scripts/crontab.exemplo). Falhas vão para a tela Coleta e, se
 `ALERT_WEBHOOK_URL` estiver preenchida, para o webhook.
 
 ## A trava `DERIVED_METRICS_ENABLED`

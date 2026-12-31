@@ -32,16 +32,11 @@ LABELS = {
     "text_title_overlap": ("repetição do título na imagem", "{:.0%}"),
 }
 
-# (frase, grupo, quando se aplica, mudança)
+# Só título: os pontos da imagem saem de diagnose.py.
+# (frase, quando se aplica, mudança)
 SUGGESTIONS = [
-    ("Coloque um número no título", "title", lambda r: not r["title_has_number"], {"title_has_number": 1}),
-    ("Transforme o título em pergunta", "title", lambda r: not r["title_is_question"], {"title_is_question": 1}),
-    ("Use até 3 palavras na imagem", "thumb", lambda r: not 1 <= r["text_words"] <= 3,
-     {"text_words": 3, "text_blocks": 1, "text_area": 0.09}),
-    ("Aumente o contraste da imagem", "thumb", lambda r: r["contrast"] < 0.25, {"contrast": 0.3}),
-    ("Destaque um único rosto grande", "thumb",
-     lambda r: not (r["face_count"] == 1 and r["face_area"] >= 0.12), {"face_count": 1, "face_area": 0.2}),
-    ("Use cores mais saturadas", "thumb", lambda r: r["saturation"] < 0.6, {"saturation": 0.7}),
+    ("Coloque um número no título", lambda r: not r["title_has_number"], {"title_has_number": 1}),
+    ("Transforme o título em pergunta", lambda r: not r["title_is_question"], {"title_is_question": 1}),
 ]
 
 

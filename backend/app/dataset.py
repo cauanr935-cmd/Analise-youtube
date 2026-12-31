@@ -56,6 +56,7 @@ def load_rows(schema: str, with_embeddings: bool = False) -> list[dict]:
             row |= thumb | title
             row |= {
                 "video_id": video.id,
+                "age_days": (video.fetched_at - video.published_at).days,
                 "channel_id": channel.id,
                 "published_at": video.published_at,
                 "size_band": size_band(channel.subscribers),

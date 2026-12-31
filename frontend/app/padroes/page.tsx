@@ -29,9 +29,11 @@ export default function Padroes() {
         <label>Tamanho do canal<select value={band} onChange={(e) => { setBand(e.target.value); setNiche(""); }}>
           <option value="">Todos</option>{BANDS.map((b) => <option key={b}>{b}</option>)}</select></label>
       </div>
-      <Notice demo={data?.demo} />
+      {data && data.patterns.length > 0 && <Notice demo={data.demo} />}
       <State error={error} loading={!data && !error}
-        empty={data && !data.patterns.length ? "Dados insuficientes para publicar um padrão neste recorte." : undefined} />
+        empty={data && !data.patterns.length ? (data.demo
+          ? "Os padrões sobre vídeos reais ficam desligados até o YouTube aprovar o uso de métricas próprias."
+          : "Dados insuficientes para publicar um padrão neste recorte.") : undefined} />
       {data?.patterns.map((p: any) => (
         <section className="card" key={p.signature}>
           <h2>{p.custom_name ?? p.name} <button onClick={() => rename(p)}>Renomear</button></h2>
@@ -42,6 +44,27 @@ export default function Padroes() {
             <div key={v.id}><Thumb url={v.thumbnail_url} id={v.id} title={v.title} /><div>{v.title}</div></div>)}</div>
         </section>
       ))}
+      <Factors />
     </>
+  );
+}
+
+function Factors() {
+  const { data, error } = useApi("/factors");
+  const pct = (v: number) => `${v >= 0 ? "+" : "−"}${percent(Math.abs(v))}`;
+  return (
+    <section className="card">
+      <h2>Além da thumbnail e do título</h2>
+      <p className="muted">Quanto cada grupo rende frente ao normal do próprio canal, comparando vídeos de mesma idade. Todos os nichos juntos.
+        É associação, não causa, e somar estes aspectos quase não melhorou a previsão.</p>
+      <State error={error} loading={!data && !error} />
+      {data && data.factors.length > 0 && <div className="scroll"><table>
+        <thead><tr><th>Aspecto</th><th>Diferença</th><th>Intervalo de 95%</th><th>Base</th><th>Sinal</th></tr></thead>
+        <tbody>{data.factors.map((f: any) => <tr key={f.aspect + f.level}>
+          <td>{f.aspect}{f.level !== "sim" && `: ${f.level}`}</td><td><b>{pct(f.effect)}</b></td>
+          <td>{pct(f.low)} a {pct(f.high)}</td><td>{f.videos} vídeos, {f.channels} canais</td>
+          <td>{f.reliable ? "consistente" : <span className="muted">incerto</span>}</td></tr>)}</tbody>
+      </table></div>}
+    </section>
   );
 }

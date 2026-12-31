@@ -4,23 +4,20 @@ import { number, times, useApi } from "@/lib/api";
 import { Notice, State, Thumb } from "../ui";
 
 export default function Explorador() {
-  const [source, setSource] = useState("analysis");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("published_at");
   const [page, setPage] = useState(1);
-  const { data, error } = useApi(`/videos?source=${source}&q=${encodeURIComponent(q)}&sort=${sort}&page=${page}`);
+  const { data, error } = useApi(`/videos?source=real&q=${encodeURIComponent(q)}&sort=${sort}&page=${page}`);
   const set = (fn: (v: string) => void) => (e: { target: { value: string } }) => { fn(e.target.value); setPage(1); };
   return (
     <>
       <h1>Explorador</h1>
       <div className="row card">
-        <label>Base<select value={source} onChange={set(setSource)}>
-          <option value="analysis">Análise</option><option value="real">Coletados do YouTube</option></select></label>
         <label>Buscar no título<input value={q} onChange={set(setQ)} /></label>
         <label>Ordenar por<select value={sort} onChange={set(setSort)}>
           <option value="published_at">Mais recentes</option><option value="views">Views</option>
           <option value="likes">Curtidas</option><option value="comments">Comentários</option>
-          <option value="multiplier">Multiplicador</option></select></label>
+          {data?.derived && <option value="multiplier">Multiplicador</option>}</select></label>
       </div>
       {data?.derived && <Notice demo={data.demo} />}
       <State error={error} loading={!data && !error} empty={data && !data.videos.length ? "Nenhum vídeo encontrado." : undefined} />
