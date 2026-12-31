@@ -168,6 +168,31 @@ def cross_validate(rows: list[dict], config: tuple) -> dict:
     return summarize(per_channel)
 
 
+def calibrate(rows: list[dict], config: tuple) -> float:
+    """Quanto 1 ponto de diferença vale em log de views, medido em canais fora de cada treino."""
+    groups = np.array([r["channel"] for r in rows])
+    score = np.zeros(len(rows))
+    for train_idx, test_idx in GroupKFold(5).split(rows, groups=groups):
+        transform, weights = fit([rows[i] for i in train_idx], *config)
+        score[test_idx] = transform([rows[i] for i in test_idx]) @ weights
+    num = den = 0.0
+    for a, b in pairs(rows).values():
+        ds = score[a] - score[b]
+        dy = np.array([rows[i]["y"] - rows[j]["y"] for i, j in zip(a, b, strict=True)])
+        num += (ds * dy).mean()  # cada canal pesa igual
+        den += (ds * ds).mean()
+    return float(num / den)
+
+
+def references(rows: list[dict], score: np.ndarray) -> dict[str, float]:
+    """Pontuação média por canal; "" é a geral. É o "vídeo típico" contra o qual cada opção é medida."""
+    by_channel: dict[str, list[float]] = {}
+    for row, value in zip(rows, score, strict=True):
+        by_channel.setdefault(row["channel"], []).append(float(value))
+    means = {c: float(np.mean(v)) for c, v in by_channel.items() if len(v) >= 10}
+    return means | {"": float(np.mean(list(means.values()) or score))}
+
+
 def train(schema: str) -> dict:
     rows = load(schema)
     dev = [r for r in rows if not is_holdout(r["channel"])]
@@ -191,7 +216,9 @@ def train(schema: str) -> dict:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
     if approved:  # grava exatamente o modelo que foi testado
-        save(folder, transform, weights, result["by_channel"])
+        save(folder, transform, weights, result["by_channel"],
+             calibrate(dev, (best["attributes"], best["dims"], best["C"])),
+             references(rows, transform(rows) @ weights))
     else:
         (folder / MODEL_FILE).unlink(missing_ok=True)
     return report
@@ -200,9 +227,11 @@ def train(schema: str) -> dict:
 MODEL_FILE = "model.joblib"
 
 
-def save(folder, transform: Transform, weights: np.ndarray, test_accuracy: float) -> None:
+def save(folder, transform: Transform, weights: np.ndarray, test_accuracy: float, beta: float,
+         reference: dict[str, float]) -> None:
     # só dados, sem a classe: rodando como __main__, o pickle da classe não abriria no servidor
-    joblib.dump({**vars(transform), "weights": weights, "accuracy": test_accuracy}, folder / MODEL_FILE)
+    joblib.dump({**vars(transform), "weights": weights, "accuracy": test_accuracy,
+                 "beta": beta, "reference": reference}, folder / MODEL_FILE)
 
 
 class Comparator:
@@ -211,8 +240,15 @@ class Comparator:
     def __init__(self, data: dict):
         self.accuracy = data.pop("accuracy")
         self.weights = data.pop("weights")
+        self.beta = data.pop("beta")
+        self.reference = data.pop("reference")
         self.transform = Transform.__new__(Transform)
         vars(self.transform).update(data)
+
+    def factor(self, score: float, channel_id: str | None) -> float:
+        """Views esperadas em relação ao vídeo típico do canal (1.0 = igual)."""
+        reference = self.reference.get(channel_id or "", self.reference[""])
+        return float(np.exp(self.beta * (score - reference)))
 
     def scores(self, rows: list[dict]) -> list[float]:
         """rows: atributos pelo nome, mais os embeddings "thumb" e "title"."""

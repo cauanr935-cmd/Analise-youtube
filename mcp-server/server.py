@@ -73,16 +73,19 @@ def evaluate(thumbnails: list[str], titles: list[str], hashtags: list[str], cana
 
 @mcp.tool()
 def comparar_opcoes(thumbnails: list[str], titulos: list[str], duracao_min: float = 10,
-                    hashtags: list[str] | None = None) -> dict:
+                    hashtags: list[str] | None = None, canal_id: str = "",
+                    views_tipicas: float | None = None) -> dict:
     """Ordena de 1 a 3 thumbnails e de 1 a 3 títulos, da melhor aposta para a pior, e aponta o que
     rever em cada imagem. thumbnails: caminhos de arquivos locais (JPEG, PNG ou WebP, mínimo 640x360,
-    até 5 MB). duracao_min: duração do vídeo, acima de 3. Precisa de ao menos 2 combinações para
-    ordenar. A primeira chamada pode levar mais de um minuto."""
-    result = evaluate(thumbnails, titulos, hashtags or [], "", None, duracao_min)
+    até 5 MB). duracao_min: duração do vídeo, acima de 3. Cada combinação volta com vezes_o_tipico
+    (1.0 = vídeo típico do canal) e, se informar canal_id ou views_tipicas (1º mês), com views em 30,
+    90 e 365 dias. A primeira chamada pode levar mais de um minuto."""
+    result = evaluate(thumbnails, titulos, hashtags or [], canal_id, views_tipicas, duracao_min)
     ranking = result.get("ranking")
     return {
         "ranking": [
-            {"posicao": n, "thumbnail": thumbnails[o["thumbnail"]], "titulo": titulos[o["title"]]}
+            {"posicao": n, "thumbnail": thumbnails[o["thumbnail"]], "titulo": titulos[o["title"]],
+             "vezes_o_tipico": round(o["factor"], 2), "views": o["views"]}
             for n, o in enumerate(ranking["order"], 1)
         ] if ranking else None,
         "acerto_do_modelo": ranking["accuracy"] if ranking else None,

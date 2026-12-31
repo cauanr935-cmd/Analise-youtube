@@ -42,10 +42,10 @@ export default function Avaliador() {
   return (
     <>
       <h1>Teste sua <mark>thumbnail</mark> e seu <em>título</em> antes de publicar.</h1>
-      <p className="lead">Envie até 3 de cada. Você recebe os pontos a melhorar na imagem e a ordem das opções; a faixa de views aparece quando houver modelo aprovado para ela.</p>
+      <p className="lead">Envie até 3 de cada. Você recebe os pontos a melhorar na imagem e uma estimativa de views para cada combinação.</p>
       <State error={status.error} loading={!status.data && !status.error} />
       {ready && <Notice demo={status.data.demo} />}
-      {status.data && !ready && <p className="error">Ainda não há faixa de views aprovada. Os pontos da thumbnail funcionam normalmente{status.data.ranking_ready && ", e com 2 ou mais opções você recebe também a ordem de qual apostar"}.</p>}
+      {status.data && !ready && <p className="error">Ainda não há faixa de views aprovada. Os pontos da thumbnail funcionam normalmente{status.data.ranking_ready && ", e cada combinação de thumbnail e título recebe uma estimativa em relação ao vídeo típico do canal"}.</p>}
 
       <form onSubmit={submit} className="card">
         <label>Thumbnails (JPEG, PNG ou WebP, mínimo 640×360)
@@ -122,8 +122,8 @@ const WHEN: Record<number, string> = { 30: "1 mês", 90: "3 meses", 365: "1 ano"
 function Horizons({ data }: { data: any }) {
   return (
     <section className="card">
-      <h2>Views acumuladas ao longo do tempo</h2>
-      <p className="muted">Quanto um vídeo do canal costuma ter. Vale para qualquer thumbnail ou título: eles não mudam estes números.</p>
+      <h2>Vídeo típico do canal</h2>
+      <p className="muted">Referência sem considerar a sua thumbnail e o seu título. Os números de cada combinação estão acima.</p>
       <div className="scroll"><table><thead><tr><th>Prazo</th><th>Mais provável</th><th>Faixa</th></tr></thead>
         <tbody>{data.points.map((p: any) => <tr key={p.days}>
           <td>{WHEN[p.days]}</td>
@@ -139,11 +139,15 @@ function Horizons({ data }: { data: any }) {
 function Ranking({ data, previews, titles }: { data: any; previews: string[]; titles: string[] }) {
   return (
     <section className="card">
-      <h2>Qual opção apostar, da melhor para a pior</h2>
+      <h2>Cada combinação, da melhor para a pior</h2>
       <ol>{data.order.map((o: any) => <li key={`${o.thumbnail}-${o.title}`} style={{ marginBottom: 8 }}>
         {previews[o.thumbnail] && <img src={previews[o.thumbnail]} alt="" className="thumb" style={{ maxWidth: 160 }} />}
-        <div>Thumbnail {o.thumbnail + 1} + Título {o.title + 1}: {titles[o.title]}</div></li>)}</ol>
-      <p className="muted">É uma aposta, não uma certeza. Ao comparar dois vídeos já publicados do mesmo canal, o modelo
+        <div>Thumbnail {o.thumbnail + 1} + Título {o.title + 1}: {titles[o.title]}</div>
+        <div><b>{times(o.factor)} o vídeo típico do canal</b></div>
+        {o.views.length > 0 && <div>{o.views.map((p: any) =>
+          `${WHEN[p.days]}: ${p.days === 365 ? "pelo menos " : ""}${number(p.mid)} views`).join(" · ")}</div>}
+      </li>)}</ol>
+      <p className="muted">É uma aposta, não uma certeza: o resultado de um vídeo costuma ficar até cerca de 2 vezes acima ou abaixo do número mostrado. Ao comparar dois vídeos já publicados do mesmo canal, o modelo
         acerta qual rendeu mais em {percent(data.accuracy)} dos casos (chute: 50%). Entre variações de um mesmo vídeo
         o acerto ainda não foi medido e pode ser menor.</p>
     </section>

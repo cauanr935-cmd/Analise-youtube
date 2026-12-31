@@ -61,9 +61,10 @@ def diagnose_thumbnails(thumbs: list[tuple], titles: list[str]) -> list[dict]:
     return out
 
 
-def rank_options(comparator, thumbs, titles, hashtags, duration_s, embed=None) -> dict | None:
-    """Ordena as combinações. Com uma só não há o que comparar."""
-    if comparator is None or len(thumbs) * len(titles) < 2:
+def rank_options(comparator, thumbs, titles, hashtags, duration_s, embed=None,
+                 channel_id=None, over_time=None) -> dict | None:
+    """Ordena as combinações e estima quanto cada uma rende em relação ao vídeo típico do canal."""
+    if comparator is None:
         return None
     if embed is None:
         from app.features.siglip import embed_text as embed
@@ -77,7 +78,15 @@ def rank_options(comparator, thumbs, titles, hashtags, duration_s, embed=None) -
         )
         keys.append({"thumbnail": t, "title": s})
     scored = sorted(zip(comparator.scores(rows), range(len(keys)), strict=True), key=lambda x: -x[0])
-    return {"accuracy": comparator.accuracy, "order": [keys[i] for _, i in scored]}
+    order = []
+    for score, index in scored:
+        factor = comparator.factor(score, channel_id)
+        views = [
+            {"days": p["days"]} | {k: round(p[k] * factor) for k in ("low", "mid", "high")}
+            for p in (over_time or {}).get("points", [])
+        ]
+        order.append(keys[index] | {"factor": factor, "views": views})
+    return {"accuracy": comparator.accuracy, "order": order}
 
 
 def similar_videos(schema: str, embedding: list[float] | None, limit: int = 6) -> list[dict]:
@@ -115,11 +124,11 @@ def evaluate(
     predictor = load_predictor(schema)
     comparator = load_comparator(schema)
     if predictor is None:  # sem ele não há faixa de views: diagnóstico da imagem e, se houver, ranking
-        style = comparator is not None and len(thumbnails) * len(titles) > 1  # só o ranking usa o SigLIP
+        style = comparator is not None  # só o comparador usa o SigLIP
         read = extract or (lambda data: extractor.extract_thumbnail(data, style=style))
         thumbs = [read(data) for data in thumbnails]
         return {
-            "ranking": rank_options(comparator, thumbs, titles, hashtags, duration_s, embed),
+            "ranking": rank_options(comparator, thumbs, titles, hashtags, duration_s, embed, channel_id, over_time),
             "notice": NOTICE, "demo": schema == "synthetic", "channel_normal": None, "combinations": [],
             "horizons": over_time, "diagnostics": diagnose_thumbnails(thumbs, titles), "similar": [],
         }
@@ -135,7 +144,7 @@ def evaluate(
 
     thumbs = [(extract or extractor.extract_thumbnail)(data) for data in thumbnails]
     diagnostics = diagnose_thumbnails(thumbs, titles)
-    ranking = rank_options(comparator, thumbs, titles, hashtags, duration_s, embed)
+    ranking = rank_options(comparator, thumbs, titles, hashtags, duration_s, embed, channel_id, over_time)
     rows, keys = [], []
     for (t, (thumb, _, text)), (s, title) in itertools.product(enumerate(thumbs), enumerate(titles)):
         row = context | thumb | extractor.title_features(title, hashtags)
