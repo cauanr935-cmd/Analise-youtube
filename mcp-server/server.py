@@ -37,7 +37,7 @@ def password() -> str:
 
 def call(method: str, path: str, **kwargs) -> dict | list:
     try:
-        with httpx.Client(base_url=BASE, timeout=180) as api:
+        with httpx.Client(base_url=BASE, timeout=600) as api:
             login = api.post("/login", json={"password": password()})
             login.raise_for_status()
             cookie = "; ".join(f"{k}={v}" for k, v in login.cookies.items())
@@ -62,8 +62,8 @@ def upload(path: str) -> tuple:
 
 def evaluate(thumbnails: list[str], titles: list[str], hashtags: list[str], canal_id: str,
              views_tipicas: float | None, duracao_min: float) -> dict:
-    if not 1 <= len(thumbnails) <= 3 or not 1 <= len(titles) <= 3:
-        raise ToolError("Envie de 1 a 3 thumbnails e de 1 a 3 títulos.")
+    if not 1 <= len(thumbnails) <= 10 or not 1 <= len(titles) <= 3:
+        raise ToolError("Envie de 1 a 10 thumbnails e de 1 a 3 títulos.")
     data = {"titles": titles, "hashtags": " ".join(hashtags), "channel_id": canal_id,
             "duration_s": str(round(duracao_min * 60))}
     if views_tipicas:
@@ -75,7 +75,7 @@ def evaluate(thumbnails: list[str], titles: list[str], hashtags: list[str], cana
 def comparar_opcoes(thumbnails: list[str], titulos: list[str], duracao_min: float = 10,
                     hashtags: list[str] | None = None, canal_id: str = "",
                     views_tipicas: float | None = None) -> dict:
-    """Ordena de 1 a 3 thumbnails e de 1 a 3 títulos, da melhor aposta para a pior, e aponta o que
+    """Ordena de 1 a 10 thumbnails e de 1 a 3 títulos, da melhor aposta para a pior, e aponta o que
     rever em cada imagem. thumbnails: caminhos de arquivos locais (JPEG, PNG ou WebP, mínimo 640x360,
     até 5 MB). duracao_min: duração do vídeo, acima de 3. Cada combinação volta com vezes_o_tipico
     (1.0 = vídeo típico do canal) e, se informar canal_id ou views_tipicas (1º mês), com views em 30,

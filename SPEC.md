@@ -196,7 +196,7 @@ São quatro telas, e o Avaliador é a principal.
 
 | Tela | O que a pessoa faz | O que vê |
 | --- | --- | --- |
-| Avaliador | Envia até 3 thumbnails e 3 títulos e escolhe o canal | Faixa de views por combinação, ordem das opções, atributos que mais pesaram, vídeos parecidos e, depois de publicar, o resultado real |
+| Avaliador | Envia até 10 thumbnails e 3 títulos e escolhe o canal | Faixa de views por combinação, ordem das opções, atributos que mais pesaram, vídeos parecidos e, depois de publicar, o resultado real |
 | Padrões | Filtra por nicho, idioma e tamanho de canal | Tipos de thumbnail e título ordenados por multiplicador, com amostra e exemplos |
 | Explorador | Busca, filtra e ordena os vídeos da base | Thumbnail, título, views, curtidas, comentários, hashtags, multiplicador e atributos |
 | Coleta | Adiciona canais e acompanha os jobs | Cota gasta, vídeos coletados, erros, dados a vencer |
@@ -298,7 +298,7 @@ Salve modelo, versão dos dados e relatório juntos. Bloqueie a publicação se 
 ### Fase 6: avaliador
 
 ```text
-Implemente POST /evaluations: até 3 thumbnails e 3 títulos, hashtags e canal ou views típicas.
+Implemente POST /evaluations: até 10 thumbnails e 3 títulos, hashtags e canal ou views típicas.
 Extraia atributos com o mesmo código da fase 2. Devolva faixa de views, chance por degrau, ordem das combinações, vídeos parecidos e os atributos que mais pesaram (SHAP).
 Monte a explicação em português com frases-modelo preenchidas pelos atributos que mais pesaram. Sugira até 3 testes simulando mudanças de um atributo por vez e mostrando a diferença estimada.
 Valide tipo, tamanho e dimensões da imagem enviada.

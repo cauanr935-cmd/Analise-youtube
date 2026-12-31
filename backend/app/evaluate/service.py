@@ -19,6 +19,7 @@ from app.model.scoring import view_steps
 from app.models import Channel, DerivedMetric, ThumbFeatures, Video, utcnow
 
 NOTICE = "Estimativa própria, não é dado do YouTube"
+MAX_THUMBNAILS = 10
 
 
 def br(value: int) -> str:
@@ -118,8 +119,8 @@ def evaluate(
     embed=None,
 ) -> dict:
     require_derived(schema)
-    if not 1 <= len(thumbnails) <= 3 or not 1 <= len(titles) <= 3:
-        raise EvaluationError("Envie de 1 a 3 thumbnails e de 1 a 3 títulos.")
+    if not 1 <= len(thumbnails) <= MAX_THUMBNAILS or not 1 <= len(titles) <= 3:
+        raise EvaluationError(f"Envie de 1 a {MAX_THUMBNAILS} thumbnails e de 1 a 3 títulos.")
     over_time = horizons(schema, channel_id, typical_views)  # não depende do modelo aprovado
     predictor = load_predictor(schema)
     comparator = load_comparator(schema)

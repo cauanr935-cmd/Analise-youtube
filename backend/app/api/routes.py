@@ -73,7 +73,7 @@ def create_evaluation(
     niche: str = Form(""),
     duration_s: int = Form(600, gt=180),
 ):
-    images = [read_image(f)[0] for f in thumbnails[:4]]
+    images = [read_image(f)[0] for f in thumbnails[: service.MAX_THUMBNAILS + 1]]
     titles = [t.strip()[:200] for t in titles if t.strip()]
     tags = parse.hashtags(" ".join(f"#{t.lstrip('#')}" for t in hashtags.split()))
     try:

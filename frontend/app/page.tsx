@@ -42,7 +42,7 @@ export default function Avaliador() {
   return (
     <>
       <h1>Teste sua <mark>thumbnail</mark> e seu <em>título</em> antes de publicar.</h1>
-      <p className="lead">Envie até 3 de cada. Você recebe os pontos a melhorar na imagem e uma estimativa de views para cada combinação.</p>
+      <p className="lead">Envie até 10 thumbnails e 3 títulos. Você recebe os pontos a melhorar na imagem e uma estimativa de views para cada combinação.</p>
       <State error={status.error} loading={!status.data && !status.error} />
       {ready && <Notice demo={status.data.demo} />}
       {status.data && !ready && <p className="error">Ainda não há faixa de views aprovada. Os pontos da thumbnail funcionam normalmente{status.data.ranking_ready && ", e cada combinação de thumbnail e título recebe uma estimativa em relação ao vídeo típico do canal"}.</p>}
@@ -50,8 +50,9 @@ export default function Avaliador() {
       <form onSubmit={submit} className="card">
         <label>Thumbnails (JPEG, PNG ou WebP, mínimo 640×360)
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple required
-            onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 3))} />
+            onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 10))} />
         </label>
+        <p className="muted">Selecione todas de uma vez, até 10. Quanto mais imagens, mais demora a análise.</p>
         <div className="grid">{previews.map((url, i) => <figure key={url} style={{ margin: "8px 0" }}>
           <img src={url} alt={`Thumbnail ${i + 1}`} className="thumb" /><figcaption>Thumbnail {i + 1}</figcaption></figure>)}</div>
         {titles.map((title, i) => (
